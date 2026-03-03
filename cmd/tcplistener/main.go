@@ -2,9 +2,8 @@ package main
 
 import (
 	"fmt"
-	"io"
+	"http-protocol/internal/request"
 	"net"
-	"strings"
 )
 
 func main() {
@@ -20,44 +19,19 @@ func main() {
 			fmt.Println(err)
 			return
 		}
-		fmt.Println("Connection accepted")
-		ch := getLinesChannel(conn)
-		for line := range ch {
-			fmt.Println(line)
+		req, err := request.RequestFromReader(conn)
+		if err != nil {
+			fmt.Printf("error: %v", err)
+			return
 		}
-
+		fmt.Println("Request line:")
+		fmt.Printf("- Method: %s\n", req.RequestLine.Method)
+		fmt.Printf("- Target: %s\n", req.RequestLine.RequestTarget)
+		fmt.Printf("- Version: %s\n", req.RequestLine.HttpVersion)
+		fmt.Println("Headers:")
+		for key, value := range req.Headers {
+			fmt.Printf("- %s: %s\n", key, value)
+		}
 	}
 
-}
-
-func getLinesChannel(f io.ReadCloser) <-chan string {
-	ch := make(chan string)
-	b := make([]byte, 8)
-	currentLine := ""
-	go func() {
-		for {
-			n, err := f.Read(b)
-			newBytes := string(b[:n])
-			if err != nil {
-				if currentLine != "" {
-					ch <- currentLine + newBytes
-					currentLine = ""
-				}
-				if err == io.EOF {
-					close(ch)
-					break
-				} else {
-					fmt.Println(err)
-					break
-				}
-			}
-			parts := strings.Split(newBytes, "\n")
-			for i := 0; i < len(parts)-1; i++ {
-				ch <- currentLine + parts[i]
-				currentLine = ""
-			}
-			currentLine += parts[len(parts)-1]
-		}
-	}()
-	return ch
 }
